@@ -1,0 +1,35 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+      - name: Install dependencies
+        run: npm install
+      - name: Install pkg
+        run: npm install -g pkg@5.8.1
+      - name: Build exe
+        run: pkg . --targets node18-win-x64 --output dist/PhoneMouse.exe
+      - name: Copy native .node next to exe
+        shell: pwsh
+        run: |
+          $node = Get-ChildItem -Path node_modules -Recurse -Filter *.node | Where-Object { $_.FullName -match 'nut' } | Select-Object -First 1
+          if ($node) { Copy-Item $node.FullName -Destination dist\ ; Write-Host "Copied: $($node.Name)" }
+          else { Write-Host "Warning: .node not found" }
+          Copy-Item README.txt -Destination dist\ -ErrorAction SilentlyContinue
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path dist\* -DestinationPath PhoneMouse-Windows.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneMouse-Windows
+          path: PhoneMouse-Windows.zip
